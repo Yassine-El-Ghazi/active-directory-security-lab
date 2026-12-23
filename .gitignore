@@ -1,0 +1,13 @@
+# Keep local lab artifacts out of the portfolio.
+*.zip
+*.pdf
+*.log
+*.pcap
+*.pcapng
+*.kdbx
+*.ccache
+*.key
+.env
+.env.*
+notes.md
+screenshots/
