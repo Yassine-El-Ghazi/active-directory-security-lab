@@ -1,47 +1,56 @@
 # Active Directory Security Lab
 
-I built a Windows Active Directory domain in VMware for a university security lab. I verified that two Windows workstations could join the domain and access a shared folder, then reviewed privileged accounts, SMB signing, and endpoint detection.
+**Yassine El Ghazi** · Cybersecurity Engineering · EIDIA, Université Euromed de Fès
 
-**Author:** Yassine El Ghazi
+[**Read the assessment report (PDF, 29 pages)**](docs/Active-Directory-Security-Lab-Report.pdf) · [Lab configuration](docs/lab-settings.md) · [Verification plan](docs/verification.md)
 
-## Lab topology
+I built a four-VM Active Directory lab to study how a workstation compromise could affect the domain. A process on JOKER already had local SYSTEM rights when a domain administrator signed in. A separate check against the domain controller later confirmed that a new test account belonged to Domain Admins.
+
+**Assessment complete.** DNS recovery was verified on BATMAN. Privilege cleanup and a full retest remain unverified.
+
+## Scope and environment
+
+The assessment covered authentication, administrative rights, stored credentials and endpoint monitoring. The VMware host and other networks were outside scope.
 
 ```mermaid
 flowchart TB
-    subgraph Lab["VMware lab network"]
-        DC["Windows Server 2022<br/>Domain controller, DNS, and SMB share"]
-        JOKER["JOKER<br/>Windows 10 domain member"]
-        BATMAN["BATMAN<br/>Windows 10 domain member"]
-        AUDIT["Kali Linux<br/>Assessment workstation"]
-        JOKER -->|"Domain DNS, authentication, and SMB"| DC
-        BATMAN -->|"Domain DNS, authentication, and SMB"| DC
-        AUDIT -.->|"Assessment"| DC
+    subgraph NET["VMware Workstation · NAT network"]
+        subgraph DOMAIN["ECYBER.local"]
+            DC["ECYBER-DC · Windows Server 2022"]
+            J["JOKER · Windows 10"]
+            B["BATMAN · Windows 10"]
+            J -->|"DNS, sign-in, SMB"| DC
+            B -->|"DNS, sign-in, SMB"| DC
+        end
+        K["Kali Linux"]
+        K -.->|"Directory inventory"| DC
     end
 ```
 
-## What I built and verified
+ECYBER-DC hosted Active Directory Domain Services, DNS and the MyShare folder. JOKER and BATMAN were domain members. Kali Linux served as the assessment workstation.
 
-- Configured organizational units, domain users, and group memberships. Verified DNS, AD DS, and SYSVOL on the domain controller.
-- Joined both workstations to the domain and verified their secure channels and authenticated access to the SMB share. Configured DNS without replacing DHCP on the clients.
-- Recovered domain sign-in on a workstation after the domain controller's lab IP changed. Corrected the workstation's DNS setting and verified that it could discover and authenticate to the domain again.
-- Reviewed privileged membership with BloodHound and ran a PingCastle AD health assessment. Compared SMB signing requirements and reviewed Microsoft Defender detection records.
+## Findings and priorities
 
-## Findings
-
-| Area | What I observed | Recommended control |
+| Finding | What the records establish | Recommended action |
 | --- | --- | --- |
-| SMB signing | The domain controller required message signing. A workstation supported signing but did not require it at the time of the check. | Require SMB signing where supported. Verify the effective settings on member systems and check compatibility before rollout. |
-| Privileged accounts | A lab service account belonged to Domain Admins. PingCastle reported six matched rules in its Privileged Accounts category. | Remove unnecessary privileged memberships and give service identities only the permissions they need. |
-| Endpoint telemetry | Defender recorded detection and remediation activity involving suspicious PowerShell execution on a workstation. | Keep endpoint protection enabled and review the detection timeline together with Windows event logs. |
+| Privileged sign-in | Windows confirmed the group change. A separate tool reported a replication permission that still needs an independent check. | Review both changes and keep domain administration off everyday workstations. |
+| Service account | SQLService belonged to Domain Admins and its directory description exposed its password. | Rotate the credential, clear the field and reduce permissions after checking dependencies. |
+| SMB signing | The controller required signing. Both workstations allowed unsigned connections during the initial check. | Verify the effective policies in both directions and test new connections. |
 
-The findings describe what I observed during the lab. The recommended controls are follow-up measures.
-
-## Selected evidence
+### Selected evidence
 
 | Domain controller | Workstation |
 | --- | --- |
 | ![Message signing enabled and required](docs/evidence/dc-smb-signing.png) | ![Message signing enabled but not required](docs/evidence/workstation-smb-signing.png) |
 
-![PingCastle indicator excerpt showing six matched rules in the Privileged Accounts category](docs/evidence/pingcastle-indicators.png)
+PingCastle reported a **risk score of 73/100**. Lower scores indicate less risk under its model. Anomalies set the overall score, so resolving privileged account findings alone could leave it unchanged. The [retest plan](docs/verification.md) tracks individual findings.
 
-The screenshots are cropped from my lab evidence to show only the results discussed here.
+![PingCastle dashboard showing a domain risk score of 73 and all four indicators](docs/evidence/pingcastle-dashboard.png)
+
+## What I learned
+
+BATMAN lost domain discovery even though the controller was online. Its DNS settings still pointed to the controller's old address. Correcting that entry restored discovery and the secure channel check passed without rejoining the domain. I now record the original failure and the specific check that proves a fix worked.
+
+## Academic context
+
+I completed this project at EIDIA, Université Euromed de Fès (UEMF), under the supervision of Prof. Taha AIT TCHAKOUCHT. The course supplied exercises on domain setup, authentication, directory assessment and credential exposure. I built the environment, conducted the tests and documented the findings.
